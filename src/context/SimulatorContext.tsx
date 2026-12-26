@@ -26,8 +26,19 @@ import {
   getBrowserCoordinates,
   reverseGeocodeCoords
 } from '../services/liveWeather';
+import {
+  ConnectedPortInfo,
+  HardwareReading,
+  SerialConnectionState,
+  SerialFramingMode,
+  SerialHardwareManager,
+  SerialLogEntry,
+  SupportedBaudRate,
+  isWebSerialSupported,
+  parseSerialTextLine
+} from '../services/serialHardware';
 
-export type SimulatorMode = 'live' | 'manual';
+export type SimulatorMode = 'live' | 'hardware' | 'manual';
 export type LiveFetchStatus = 'idle' | 'locating' | 'loading' | 'live' | 'error';
 
 interface SimulatorContextValue {
@@ -43,6 +54,24 @@ interface SimulatorContextValue {
   selectLiveLocation: (loc: WeatherLocation) => Promise<void>;
   detectMyLocation: () => Promise<void>;
   refreshLiveWeather: () => Promise<void>;
+
+  /* USB Serial Hardware Port (Basys 3 FPGA / ESP32 / Arduino) */
+  serialSupported: boolean;
+  serialState: SerialConnectionState;
+  serialError: string | null;
+  connectedPort: ConnectedPortInfo | null;
+  serialBaudRate: SupportedBaudRate;
+  setSerialBaudRate: (baud: SupportedBaudRate) => void;
+  serialFraming: SerialFramingMode;
+  setSerialFraming: (framing: SerialFramingMode) => void;
+  hardwareReading: HardwareReading | null;
+  hardwarePacketCount: number;
+  serialLogs: SerialLogEntry[];
+  connectHardwarePort: () => Promise<void>;
+  disconnectHardwarePort: () => Promise<void>;
+  sendHardwareCommand: (cmd: string) => Promise<void>;
+  injectTestHardwareLine: (line: string) => boolean;
+  clearSerialLogs: () => void;
 
   inputs: WeatherInputs;
   setTemp: (temp: number) => void;
@@ -72,6 +101,7 @@ const INITIAL_INPUTS: WeatherInputs = {
 };
 
 const LIVE_POLL_INTERVAL_MS = 60_000;
+const MAX_SERIAL_LOGS = 80;
 
 export const SimulatorProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mode, setModeState] = useState<SimulatorMode>('live');
@@ -81,6 +111,17 @@ export const SimulatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [liveLocation, setLiveLocation] = useState<WeatherLocation>(DEFAULT_LOCATION);
   const [liveReading, setLiveReading] = useState<LiveWeatherReading | null>(null);
   const [autoPoll, setAutoPoll] = useState<boolean>(true);
+
+  /* USB Serial Hardware State */
+  const serialSupported = useMemo(() => isWebSerialSupported(), []);
+  const [serialState, setSerialState] = useState<SerialConnectionState>('disconnected');
+  const [serialError, setSerialError] = useState<string | null>(null);
+  const [connectedPort, setConnectedPort] = useState<ConnectedPortInfo | null>(null);
+  const [serialBaudRate, setSerialBaudRate] = useState<SupportedBaudRate>(115200);
+  const [serialFraming, setSerialFraming] = useState<SerialFramingMode>('ascii');
+  const [hardwareReading, setHardwareReading] = useState<HardwareReading | null>(null);
+  const [hardwarePacketCount, setHardwarePacketCount] = useState<number>(0);
+  const [serialLogs, setSerialLogs] = useState<SerialLogEntry[]>([]);
 
   const [inputs, setInputs] = useState<WeatherInputs>(INITIAL_INPUTS);
   const [evalEn, setEvalEn] = useState<boolean>(true);
@@ -98,17 +139,149 @@ export const SimulatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const modeRef = useRef<SimulatorMode>(mode);
   const liveLocationRef = useRef<WeatherLocation>(liveLocation);
   const liveReadingRef = useRef<LiveWeatherReading | null>(liveReading);
+  const hardwareReadingRef = useRef<HardwareReading | null>(hardwareReading);
+  const inputsRef = useRef<WeatherInputs>(inputs);
   const evalEnRef = useRef<boolean>(evalEn);
+  const serialManagerRef = useRef<SerialHardwareManager | null>(null);
+  const logIdRef = useRef<number>(0);
+
+  if (!serialManagerRef.current) {
+    serialManagerRef.current = new SerialHardwareManager();
+  }
 
   modeRef.current = mode;
   liveLocationRef.current = liveLocation;
   liveReadingRef.current = liveReading;
+  hardwareReadingRef.current = hardwareReading;
+  inputsRef.current = inputs;
   evalEnRef.current = evalEn;
+
+  const appendSerialLog = useCallback(
+    (direction: 'rx' | 'tx' | 'sys', text: string, parsed?: boolean) => {
+      const id = ++logIdRef.current;
+      setSerialLogs((prev) => {
+        const next = [...prev, { id, direction, text, timestamp: Date.now(), parsed }];
+        return next.length > MAX_SERIAL_LOGS ? next.slice(next.length - MAX_SERIAL_LOGS) : next;
+      });
+    },
+    []
+  );
 
   const latchInputsToFpga = useCallback((nextInputs: WeatherInputs) => {
     setInputs(nextInputs);
     setRegistered((prev) => stepRegisteredState(prev, nextInputs, evalEnRef.current));
     setClockPulseId((id) => id + 1);
+  }, []);
+
+  const applyHardwareReading = useCallback(
+    (reading: HardwareReading) => {
+      setHardwareReading(reading);
+      setHardwarePacketCount((c) => c + 1);
+      if (modeRef.current === 'hardware') {
+        latchInputsToFpga(reading.fpgaInputs);
+      }
+    },
+    [latchInputsToFpga]
+  );
+
+  const connectHardwarePort = useCallback(async () => {
+    const manager = serialManagerRef.current;
+    if (!manager) return;
+
+    userOverrodeRef.current = true;
+    modeRef.current = 'hardware';
+    setModeState('hardware');
+    setSerialState('connecting');
+    setSerialError(null);
+
+    try {
+      const portInfo = await manager.connect(
+        serialBaudRate,
+        serialFraming,
+        {
+          onReading: applyHardwareReading,
+          onLog: appendSerialLog,
+          onDisconnect: (reason) => {
+            setSerialState('disconnected');
+            setConnectedPort(null);
+            if (reason) {
+              setSerialError(reason);
+              appendSerialLog('sys', reason);
+            }
+          }
+        },
+        () => inputsRef.current
+      );
+      setConnectedPort(portInfo);
+      setSerialState('connected');
+    } catch (err) {
+      // User cancelling the browser port picker throws AbortError / NotFoundError
+      const domErr = err as { name?: string; message?: string };
+      if (domErr?.name === 'NotFoundError' || domErr?.name === 'AbortError') {
+        setSerialState('disconnected');
+        setSerialError(null);
+        appendSerialLog('sys', 'Port selection cancelled.');
+        return;
+      }
+      const message = domErr?.message || 'Failed to open USB hardware port.';
+      setSerialState('error');
+      setSerialError(message);
+      appendSerialLog('sys', `Connection error: ${message}`);
+    }
+  }, [serialBaudRate, serialFraming, applyHardwareReading, appendSerialLog]);
+
+  const disconnectHardwarePort = useCallback(async () => {
+    const manager = serialManagerRef.current;
+    if (!manager) return;
+    await manager.disconnect();
+    setConnectedPort(null);
+    setSerialState('disconnected');
+    setSerialError(null);
+    appendSerialLog('sys', 'Hardware port disconnected.');
+  }, [appendSerialLog]);
+
+  const sendHardwareCommand = useCallback(
+    async (cmd: string) => {
+      const trimmed = cmd.trim();
+      if (!trimmed || !serialManagerRef.current) return;
+      try {
+        await serialManagerRef.current.sendCommand(trimmed, appendSerialLog);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to transmit command.';
+        setSerialError(msg);
+        appendSerialLog('sys', `TX error: ${msg}`);
+      }
+    },
+    [appendSerialLog]
+  );
+
+  const injectTestHardwareLine = useCallback(
+    (line: string): boolean => {
+      const trimmed = line.trim();
+      if (!trimmed) return false;
+      userOverrodeRef.current = true;
+      modeRef.current = 'hardware';
+      setModeState('hardware');
+      const parsed = parseSerialTextLine(trimmed, inputsRef.current);
+      appendSerialLog('rx', `[SIM] ${trimmed}`, Boolean(parsed));
+      if (parsed) {
+        applyHardwareReading(parsed);
+        return true;
+      }
+      return false;
+    },
+    [appendSerialLog, applyHardwareReading]
+  );
+
+  const clearSerialLogs = useCallback(() => {
+    setSerialLogs([]);
+  }, []);
+
+  // Cleanly close any open USB serial handle on unmount
+  useEffect(() => {
+    return () => {
+      void serialManagerRef.current?.disconnect();
+    };
   }, []);
 
   const fetchAndApplyLocation = useCallback(
@@ -212,6 +385,11 @@ export const SimulatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         } else {
           void fetchAndApplyLocation(liveLocationRef.current, { forceApply: true });
         }
+      } else if (nextMode === 'hardware') {
+        const hw = hardwareReadingRef.current;
+        if (hw) {
+          latchInputsToFpga(hw.fpgaInputs);
+        }
       }
     },
     [fetchAndApplyLocation, latchInputsToFpga]
@@ -222,12 +400,10 @@ export const SimulatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     let cancelled = false;
 
     const bootstrap = async () => {
-      // Load default Bengaluru live weather immediately so the 3D FPGA updates within ~300 ms
       await fetchAndApplyLocation(DEFAULT_LOCATION, { forceApply: false });
 
       if (cancelled || userOverrodeRef.current) return;
 
-      // Attempt automatic browser GPS detection and seamlessly switch to the user's live location
       try {
         const coords = await getBrowserCoordinates(7500);
         if (cancelled || userOverrodeRef.current) return;
@@ -341,6 +517,22 @@ export const SimulatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       selectLiveLocation,
       detectMyLocation,
       refreshLiveWeather,
+      serialSupported,
+      serialState,
+      serialError,
+      connectedPort,
+      serialBaudRate,
+      setSerialBaudRate,
+      serialFraming,
+      setSerialFraming,
+      hardwareReading,
+      hardwarePacketCount,
+      serialLogs,
+      connectHardwarePort,
+      disconnectHardwarePort,
+      sendHardwareCommand,
+      injectTestHardwareLine,
+      clearSerialLogs,
       inputs,
       setTemp,
       setHumidity,
@@ -371,6 +563,20 @@ export const SimulatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       selectLiveLocation,
       detectMyLocation,
       refreshLiveWeather,
+      serialSupported,
+      serialState,
+      serialError,
+      connectedPort,
+      serialBaudRate,
+      serialFraming,
+      hardwareReading,
+      hardwarePacketCount,
+      serialLogs,
+      connectHardwarePort,
+      disconnectHardwarePort,
+      sendHardwareCommand,
+      injectTestHardwareLine,
+      clearSerialLogs,
       inputs,
       setTemp,
       setHumidity,

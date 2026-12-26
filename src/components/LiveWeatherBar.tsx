@@ -12,10 +12,12 @@ import {
   Search,
   Sliders,
   Thermometer,
+  Usb,
   Wind,
   X
 } from 'lucide-react';
 import { useSimulator } from '../context/SimulatorContext';
+import { HardwareSerialPanel } from './HardwareSerialPanel';
 import {
   CitySearchResult,
   QUICK_CITIES,
@@ -38,6 +40,8 @@ export const LiveWeatherBar: React.FC = () => {
     selectLiveLocation,
     detectMyLocation,
     refreshLiveWeather,
+    serialState,
+    connectHardwarePort,
     registered
   } = useSimulator();
 
@@ -155,6 +159,25 @@ export const LiveWeatherBar: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setMode('hardware')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-mono text-[11px] font-bold transition ${
+                mode === 'hardware'
+                  ? 'bg-cyan-400 text-[#041216] shadow-sm'
+                  : 'text-[#2c3c2d] hover:text-black dark:text-[#e8cfa0]/75 dark:hover:text-white'
+              }`}
+            >
+              <Usb
+                className={`h-3.5 w-3.5 ${
+                  serialState === 'connected'
+                    ? 'animate-pulse text-emerald-700 dark:text-cyan-950'
+                    : ''
+                }`}
+              />
+              USB Hardware Port
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMode('manual')}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-mono text-[11px] font-bold transition ${
                 mode === 'manual'
@@ -167,55 +190,78 @@ export const LiveWeatherBar: React.FC = () => {
             </button>
           </div>
 
-          <span className="hidden items-center gap-1 font-mono text-[11px] text-[#3a4a3a] md:inline-flex dark:text-[#e8cfa0]/65">
+          <span className="hidden items-center gap-1 font-mono text-[11px] text-[#3a4a3a] xl:inline-flex dark:text-[#e8cfa0]/65">
             <Radio className="h-3 w-3 text-emerald-500" />
             {mode === 'live'
               ? 'Real-time Open-Meteo telemetry latched into Basys 3 FPGA'
-              : 'Manual override active — stage sliders & step posedge clk'}
+              : mode === 'hardware'
+                ? 'Direct Web Serial USB-UART feed from physical Basys 3 / ESP32 / Arduino'
+                : 'Manual override active — stage sliders & step posedge clk'}
           </span>
         </div>
 
-        {/* GPS, Auto-Poll & Refresh Actions */}
+        {/* GPS, Hardware Quick Connect, Auto-Poll & Refresh Actions */}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void detectMyLocation()}
-            disabled={liveStatus === 'locating'}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#8e784c]/40 bg-[#faf7ee]/90 px-3 py-1.5 font-mono text-[11px] font-semibold text-[#172818] transition hover:border-[#233a22] hover:bg-white disabled:opacity-60 dark:border-[#e3c68a]/30 dark:bg-[#0c190e] dark:text-[#f4e4c1] dark:hover:border-[#e3c68a]"
-          >
-            {liveStatus === 'locating' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-500" />
-            ) : (
-              <LocateFixed className="h-3.5 w-3.5 text-emerald-500" />
-            )}
-            {liveStatus === 'locating' ? 'Locating GPS…' : 'Use My GPS'}
-          </button>
+          {mode !== 'hardware' && (
+            <button
+              type="button"
+              onClick={() => void connectHardwarePort()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/45 bg-cyan-500/15 px-3 py-1.5 font-mono text-[11px] font-bold text-cyan-800 transition hover:bg-cyan-500/25 dark:text-cyan-200"
+              title="Connect your physical Basys 3 FPGA, ESP32, or Arduino USB port"
+            >
+              <Usb className="h-3.5 w-3.5" />
+              Connect USB Port
+            </button>
+          )}
+          {mode !== 'hardware' && (
+            <>
+              <button
+                type="button"
+                onClick={() => void detectMyLocation()}
+                disabled={liveStatus === 'locating'}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#8e784c]/40 bg-[#faf7ee]/90 px-3 py-1.5 font-mono text-[11px] font-semibold text-[#172818] transition hover:border-[#233a22] hover:bg-white disabled:opacity-60 dark:border-[#e3c68a]/30 dark:bg-[#0c190e] dark:text-[#f4e4c1] dark:hover:border-[#e3c68a]"
+              >
+                {liveStatus === 'locating' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-500" />
+                ) : (
+                  <LocateFixed className="h-3.5 w-3.5 text-emerald-500" />
+                )}
+                {liveStatus === 'locating' ? 'Locating GPS…' : 'Use My GPS'}
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setAutoPoll(!autoPoll)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-semibold transition ${
-              autoPoll && mode === 'live'
-                ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
-                : 'border-[#8e784c]/35 bg-transparent text-[#2c3c2d] dark:border-[#e3c68a]/20 dark:text-[#e8cfa0]/65'
-            }`}
-            title="Automatically poll fresh live weather every 60 seconds"
-          >
-            Auto 60s: {autoPoll ? 'ON' : 'OFF'}
-          </button>
+              <button
+                type="button"
+                onClick={() => setAutoPoll(!autoPoll)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-semibold transition ${
+                  autoPoll && mode === 'live'
+                    ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                    : 'border-[#8e784c]/35 bg-transparent text-[#2c3c2d] dark:border-[#e3c68a]/20 dark:text-[#e8cfa0]/65'
+                }`}
+                title="Automatically poll fresh live weather every 60 seconds"
+              >
+                Auto 60s: {autoPoll ? 'ON' : 'OFF'}
+              </button>
 
-          <button
-            type="button"
-            onClick={() => void refreshLiveWeather()}
-            disabled={isBusy}
-            aria-label="Refresh live weather now"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#8e784c]/40 bg-[#faf7ee]/90 px-3 py-1.5 font-mono text-[11px] font-semibold text-[#172818] transition hover:border-[#233a22] disabled:opacity-60 dark:border-[#e3c68a]/30 dark:bg-[#0c190e] dark:text-[#f4e4c1] dark:hover:border-[#e3c68a]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isBusy ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+              <button
+                type="button"
+                onClick={() => void refreshLiveWeather()}
+                disabled={isBusy}
+                aria-label="Refresh live weather now"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#8e784c]/40 bg-[#faf7ee]/90 px-3 py-1.5 font-mono text-[11px] font-semibold text-[#172818] transition hover:border-[#233a22] disabled:opacity-60 dark:border-[#e3c68a]/30 dark:bg-[#0c190e] dark:text-[#f4e4c1] dark:hover:border-[#e3c68a]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isBusy ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+            </>
+          )}
         </div>
       </div>
+
+      {/* USB Hardware Port Panel when in Hardware mode, otherwise Live Weather Search + Telemetry */}
+      {mode === 'hardware' ? (
+        <HardwareSerialPanel />
+      ) : (
+        <>
 
       {/* Middle Row: City Search + Quick World City Chips */}
       <div className="mt-3.5 grid items-center gap-3 lg:grid-cols-12">
@@ -480,6 +526,8 @@ export const LiveWeatherBar: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

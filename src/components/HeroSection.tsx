@@ -15,7 +15,8 @@ gsap.registerPlugin(ScrollTrigger);
 export const HeroSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement | null>(null);
   const scrollProgressRef = useRef<number>(0);
-  const { mode, liveLocation, liveReading, lcdLines, registered, clockPulseId } = useSimulator();
+  const { mode, liveLocation, liveReading, serialState, hardwareReading, lcdLines, registered, clockPulseId } =
+    useSimulator();
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -88,16 +89,24 @@ export const HeroSection: React.FC = () => {
             <a
               href="#simulator"
               className="inline-flex items-center gap-1.5 rounded-full border border-[#e3c68a]/30 bg-[#0b160c]/86 px-3 py-1 text-[#f5efe0] transition hover:border-[#e3c68a]/75"
-              title="Jump to Live Weather Monitor & City Search"
+              title="Jump to Live Weather Monitor & USB Hardware Port"
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  mode === 'live' ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'
+                  mode === 'hardware'
+                    ? serialState === 'connected'
+                      ? 'animate-pulse bg-cyan-400'
+                      : 'bg-amber-400'
+                    : mode === 'live'
+                      ? 'animate-pulse bg-emerald-400'
+                      : 'bg-amber-400'
                 }`}
               />
-              {mode === 'live' && liveReading
-                ? `LIVE · ${liveLocation.name} (${liveReading.temperatureC.toFixed(1)}°C)`
-                : 'MANUAL LAB'}
+              {mode === 'hardware'
+                ? `USB HW · ${hardwareReading ? `${hardwareReading.rawTemp}°C` : 'Ready'}`
+                : mode === 'live' && liveReading
+                  ? `LIVE · ${liveLocation.name} (${liveReading.temperatureC.toFixed(1)}°C)`
+                  : 'MANUAL LAB'}
             </a>
             <div className="rounded-full border border-[#e3c68a]/25 bg-[#0b160c]/86 px-3 py-1 text-[#f5efe0]">
               LCD: <span className="font-semibold text-emerald-300">{lcdLines[0].trim()}</span>

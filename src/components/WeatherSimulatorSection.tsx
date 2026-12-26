@@ -24,6 +24,9 @@ export const WeatherSimulatorSection: React.FC = () => {
     mode,
     liveLocation,
     liveReading,
+    serialState,
+    connectedPort,
+    hardwareReading,
     inputs,
     setTemp,
     setHumidity,
@@ -120,9 +123,18 @@ export const WeatherSimulatorSection: React.FC = () => {
               {mode === 'live' && (
                 <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
               )}
-              {mode === 'live' && liveReading
-                ? `LIVE · ${liveLocation.name}: ${liveReading.temperatureC.toFixed(1)}°C · ${Math.round(liveReading.humidityPct)}% · ${inputs.rain ? 'RAIN' : 'DRY'}`
-                : `Manual: ${inputs.temp}°C · ${inputs.humidity}% · ${inputs.rain ? 'RAIN' : 'DRY'}`}
+              {mode === 'hardware' && (
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    serialState === 'connected' ? 'animate-pulse bg-cyan-400' : 'bg-amber-400'
+                  }`}
+                />
+              )}
+              {mode === 'hardware'
+                ? `USB HW${connectedPort ? '' : ' (Ready)'}: ${hardwareReading ? hardwareReading.rawTemp : inputs.temp}°C · ${hardwareReading ? hardwareReading.rawHumidity : inputs.humidity}% · ${inputs.rain ? 'RAIN' : 'DRY'}`
+                : mode === 'live' && liveReading
+                  ? `LIVE · ${liveLocation.name}: ${liveReading.temperatureC.toFixed(1)}°C · ${Math.round(liveReading.humidityPct)}% · ${inputs.rain ? 'RAIN' : 'DRY'}`
+                  : `Manual: ${inputs.temp}°C · ${inputs.humidity}% · ${inputs.rain ? 'RAIN' : 'DRY'}`}
             </span>
             {inputs.temp >= 40 && (
               <span className="inline-flex items-center gap-1 rounded-full border border-red-400/50 bg-red-950/88 px-2.5 py-1 font-mono text-[11px] font-bold text-red-300">
@@ -154,9 +166,11 @@ export const WeatherSimulatorSection: React.FC = () => {
               sceneTitle="Live 3D Basys 3 Weather Simulator"
               label="Explain 3D Sim"
               script={
-                mode === 'live' && liveReading
-                  ? `You are viewing the live 3D Basys 3 Weather Monitor, currently tracking real-time atmospheric telemetry from ${liveLocation.name}. Open-Meteo reports ${liveReading.temperatureC.toFixed(1)} degrees Celsius, ${Math.round(liveReading.humidityPct)} percent relative humidity, ${liveReading.weatherLabel}, and ${liveReading.isRaining ? 'active rainfall' : 'dry conditions'}. Our FPGA quantizes those values onto its 8-bit DHT11 and 1-bit rain sensor buses and latches them on the rising edge of the clock. Right now the registered Basys 3 output holds ${registered.tempLabel}, binary ${registered.tempStatus}, with humidity alert ${registered.humidityAlert ? 'active' : 'off'} and rain alert ${registered.rainAlert ? 'active' : 'off'}. You can search any city worldwide, lock onto your browser GPS, or move any slider to switch into manual clock-stepping mode.`
-                  : `You are viewing the live 3D Basys 3 Weather Chamber in manual mode. Right now the ambient chamber sensors see ${inputs.temp} degrees Celsius, ${inputs.humidity} percent humidity, and ${inputs.rain ? 'active rainfall' : 'dry weather'}. Because our Verilog outputs are synchronous edge-triggered registers, the 3D 16 by 2 LCD and the red heat, blue humidity, and cyan rain alert LEDs update only on the rising edge of the clock. Currently the registered FPGA output holds ${registered.tempLabel}, binary ${registered.tempStatus}, with humidity alert ${registered.humidityAlert ? 'active' : 'off'} and rain alert ${registered.rainAlert ? 'active' : 'off'}. ${pendingUpdate ? 'Notice that your new inputs are pending—click Step Clock to latch them into the Basys 3 registers, or press Reset to asynchronously force NORMAL 01 and clear all alerts immediately.' : 'All outputs are currently synchronized with the sensor inputs. Try switching presets or clicking Live Weather Feed to monitor real-world cities.'}`
+                mode === 'hardware'
+                  ? `You are viewing the live 3D Basys 3 Weather Monitor in direct USB Hardware Port mode${connectedPort ? `, connected to ${connectedPort.label}` : ''}. Live UART packets coming straight from your physical sensor hardware report ${hardwareReading ? hardwareReading.rawTemp : inputs.temp} degrees Celsius, ${hardwareReading ? hardwareReading.rawHumidity : inputs.humidity} percent humidity, and ${inputs.rain ? 'active rainfall' : 'dry weather'}. The Basys 3 FPGA latches these inputs into its registers, currently displaying ${registered.tempLabel}, binary ${registered.tempStatus}, with humidity alert ${registered.humidityAlert ? 'active' : 'off'} and rain alert ${registered.rainAlert ? 'active' : 'off'}.`
+                  : mode === 'live' && liveReading
+                    ? `You are viewing the live 3D Basys 3 Weather Monitor, currently tracking real-time atmospheric telemetry from ${liveLocation.name}. Open-Meteo reports ${liveReading.temperatureC.toFixed(1)} degrees Celsius, ${Math.round(liveReading.humidityPct)} percent relative humidity, ${liveReading.weatherLabel}, and ${liveReading.isRaining ? 'active rainfall' : 'dry conditions'}. Our FPGA quantizes those values onto its 8-bit DHT11 and 1-bit rain sensor buses and latches them on the rising edge of the clock. Right now the registered Basys 3 output holds ${registered.tempLabel}, binary ${registered.tempStatus}, with humidity alert ${registered.humidityAlert ? 'active' : 'off'} and rain alert ${registered.rainAlert ? 'active' : 'off'}. You can search any city worldwide, lock onto your browser GPS, connect your physical USB hardware port, or move any slider to switch into manual clock-stepping mode.`
+                    : `You are viewing the live 3D Basys 3 Weather Chamber in manual mode. Right now the ambient chamber sensors see ${inputs.temp} degrees Celsius, ${inputs.humidity} percent humidity, and ${inputs.rain ? 'active rainfall' : 'dry weather'}. Because our Verilog outputs are synchronous edge-triggered registers, the 3D 16 by 2 LCD and the red heat, blue humidity, and cyan rain alert LEDs update only on the rising edge of the clock. Currently the registered FPGA output holds ${registered.tempLabel}, binary ${registered.tempStatus}, with humidity alert ${registered.humidityAlert ? 'active' : 'off'} and rain alert ${registered.rainAlert ? 'active' : 'off'}. ${pendingUpdate ? 'Notice that your new inputs are pending—click Step Clock to latch them into the Basys 3 registers, or press Reset to asynchronously force NORMAL 01 and clear all alerts immediately.' : 'All outputs are currently synchronized with the sensor inputs. Try switching presets, connecting your USB hardware port, or clicking Live Weather Feed.'}`
               }
             />
           </div>

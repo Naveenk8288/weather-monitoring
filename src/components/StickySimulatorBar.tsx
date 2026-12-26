@@ -9,7 +9,8 @@ import {
   LocateFixed,
   RefreshCw,
   RotateCcw,
-  Sliders
+  Sliders,
+  Usb
 } from 'lucide-react';
 import { useSimulator } from '../context/SimulatorContext';
 
@@ -24,6 +25,8 @@ export const StickySimulatorBar: React.FC = () => {
     liveStatus,
     liveLocation,
     liveReading,
+    serialState,
+    connectHardwarePort,
     detectMyLocation,
     refreshLiveWeather,
     inputs,
@@ -50,37 +53,53 @@ export const StickySimulatorBar: React.FC = () => {
           >
             <div className="mb-3 flex items-center justify-between border-b border-[#e3c68a]/15 pb-2">
               <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ebd29d]">
-                {mode === 'live' ? `Live · ${liveLocation.name}` : 'Quick FPGA Simulator'}
+                {mode === 'hardware'
+                  ? 'USB Hardware Port'
+                  : mode === 'live'
+                    ? `Live · ${liveLocation.name}`
+                    : 'Quick FPGA Simulator'}
               </div>
               <a
                 href="#simulator"
                 onClick={() => setExpanded(false)}
                 className="inline-flex items-center gap-1 font-mono text-[10px] text-[#e3c68a]/70 hover:text-white"
               >
-                City Search <ExternalLink className="h-3 w-3" />
+                Full Monitor <ExternalLink className="h-3 w-3" />
               </a>
             </div>
 
-            {/* Live Weather Quick Toggle + GPS */}
+            {/* Live Weather & USB Hardware Quick Controls */}
             <div className="mb-3 flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setMode(mode === 'live' ? 'manual' : 'live')}
-                className={`flex-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold transition ${
+                className={`flex-1 rounded-full border px-2 py-1 font-mono text-[10px] font-bold transition ${
                   mode === 'live'
                     ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
                     : 'border-[#e3c68a]/25 bg-[#122214] text-[#f4e4c1] hover:border-[#e3c68a]/60'
                 }`}
               >
-                {mode === 'live' ? '● LIVE FEED ON' : 'Switch to Live'}
+                {mode === 'live' ? '● LIVE' : 'Live'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void connectHardwarePort()}
+                title="Connect USB hardware serial port"
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold transition ${
+                  mode === 'hardware' && serialState === 'connected'
+                    ? 'border-cyan-400/60 bg-cyan-500/25 text-cyan-200'
+                    : 'border-[#e3c68a]/25 bg-[#122214] text-cyan-300 hover:border-cyan-400/65'
+                }`}
+              >
+                <Usb className="h-3 w-3" /> USB
               </button>
               <button
                 type="button"
                 onClick={() => void detectMyLocation()}
                 title="Use my browser GPS location"
-                className="rounded-full border border-[#e3c68a]/25 bg-[#122214] px-2.5 py-1 font-mono text-[10px] text-[#f4e4c1] transition hover:border-[#e3c68a]/65"
+                className="rounded-full border border-[#e3c68a]/25 bg-[#122214] px-2 py-1 font-mono text-[10px] text-[#f4e4c1] transition hover:border-[#e3c68a]/65"
               >
-                <LocateFixed className="inline h-3 w-3 text-emerald-400" /> GPS
+                <LocateFixed className="inline h-3 w-3 text-emerald-400" />
               </button>
               <button
                 type="button"
@@ -196,13 +215,24 @@ export const StickySimulatorBar: React.FC = () => {
           aria-expanded={expanded}
           aria-label="Toggle live weather simulator quick panel"
         >
-          {mode === 'live' ? (
+          {mode === 'hardware' ? (
+            <span
+              className={`h-2 w-2 rounded-full ${
+                serialState === 'connected' ? 'animate-pulse bg-cyan-400' : 'bg-amber-400'
+              }`}
+              title="USB Hardware mode"
+            />
+          ) : mode === 'live' ? (
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" title="Live weather active" />
           ) : (
             <Sliders className="h-3.5 w-3.5 text-[#e3c68a]" />
           )}
           <span className="font-semibold text-[#f7f0e2]">
-            {mode === 'live' ? `${liveLocation.name} · ` : ''}
+            {mode === 'hardware'
+              ? 'USB HW · '
+              : mode === 'live'
+                ? `${liveLocation.name} · `
+                : ''}
             {registered.latchedTemp}°C/{registered.latchedHumidity}%
           </span>
           <span

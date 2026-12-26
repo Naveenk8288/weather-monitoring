@@ -26,6 +26,11 @@ import {
   isRainWmoCode,
   mapLiveWeatherToFpgaInputs
 } from '../services/liveWeather';
+import {
+  describeSerialPort,
+  extractBinaryFrames,
+  parseSerialTextLine
+} from '../services/serialHardware';
 
 describe('Weather Condition Decoder & Registered Outputs (Verilog exact)', () => {
   it('decodes boundary temperatures precisely: >=40 HOT(10), <=10 COLD(00), 11..39 NORMAL(01)', () => {
@@ -210,5 +215,40 @@ describe('Live Weather Telemetry -> FPGA Input Mapping', () => {
     expect(isRainWmoCode(3)).toBe(false);
     expect(decodeWmoWeather(95)).toBe('Thunderstorm');
     expect(formatCoords(12.926, -21.9426)).toBe('12.93°N, 21.94°W');
+  });
+});
+
+describe('USB Serial Hardware UART Parser (Basys 3 / ESP32 / Arduino)', () => {
+  it('parses JSON, LCD key-value, Verilog monitor, and CSV UART packets cleanly', () => {
+    const json = parseSerialTextLine('RX: {"temp":41,"humidity":82,"rain":1}');
+    expect(json?.format).toBe('json');
+    expect(json?.fpgaInputs).toEqual({ temp: 41, humidity: 82, rain: true });
+
+    const kv = parseSerialTextLine('T:34C H:72% R:1');
+    expect(kv?.format).toBe('kv');
+    expect(kv?.fpgaInputs).toEqual({ temp: 34, humidity: 72, rain: true });
+
+    const verilog = parseSerialTextLine('temp_in=8 hum_in=85 rain_in=0 status=00');
+    expect(verilog?.fpgaInputs).toEqual({ temp: 8, humidity: 85, rain: false });
+    expect(verilog?.hwTempStatus).toBe('00');
+
+    const csv = parseSerialTextLine('45,90,1');
+    expect(csv?.format).toBe('csv');
+    expect(csv?.fpgaInputs).toEqual({ temp: 45, humidity: 90, rain: true });
+
+    // Non-telemetry boot messages return null without throwing
+    expect(parseSerialTextLine('Basys 3 FPGA Weather Boot OK')).toBeNull();
+  });
+
+  it('extracts 4-byte binary [0xAA, T, H, R] UART frames and identifies USB vendor IDs', () => {
+    const { frames, remaining } = extractBinaryFrames([0x00, 0xff, 0xaa, 41, 82, 1, 0xaa, 25]);
+    expect(frames.length).toBe(1);
+    expect(frames[0].format).toBe('binary');
+    expect(frames[0].fpgaInputs).toEqual({ temp: 41, humidity: 82, rain: true });
+    expect(remaining).toEqual([0xaa, 25]);
+
+    expect(describeSerialPort({ usbVendorId: 0x0403, usbProductId: 0x6010 })).toContain(
+      'Digilent Basys 3 FPGA'
+    );
   });
 });
