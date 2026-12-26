@@ -238,6 +238,18 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
         <X className="h-5 w-5" />
       </button>
 
+      {/* Always-Visible Bottom-Right Corner Close Button (Desktop & Mobile) */}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close profile"
+        title="Close profile (Esc)"
+        className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-white/35 bg-black/85 px-4 py-2.5 text-xs font-normal tracking-wide text-white shadow-[0_10px_32px_rgba(0,0,0,0.85)] transition duration-200 hover:scale-105 hover:border-[#ff9646] hover:bg-white hover:text-[#030103] hover:shadow-[0_0_28px_rgba(255,150,40,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff9646] sm:bottom-6 sm:right-6 sm:px-5 sm:text-sm"
+      >
+        <span>Close</span>
+        <X className="h-4 w-4" />
+      </button>
+
       {/* Top Navigation Bar (Pinned to Top) */}
       <header
         ref={navRef}
