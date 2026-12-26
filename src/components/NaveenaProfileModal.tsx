@@ -2,12 +2,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Menu, Play, Sun, User, X } from 'lucide-react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
-interface NaveenaProfileModalProps {
-  isOpen: boolean;
+export interface MemberProfileData {
+  firstName: string;
+  fullName: string;
+  usn: string;
+  branch: string;
+  role: string;
+  photoSrc: string;
+  photoClassName: string;
+  primaryCtaLabel: string;
+  primaryCtaHref: string;
+}
+
+interface MemberProfileModalProps {
+  profile: MemberProfileData | null;
   onClose: () => void;
 }
 
-const NAVEENA_PHOTO_SRC = `${import.meta.env.BASE_URL}naveena-photo.jpg`;
 const GLOW_PLATE_URL =
   'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/7e2a7695-c32b-4179-9c90-cae865819272.jpg';
 const GLOW_VIDEO_URL =
@@ -21,7 +32,8 @@ const PROFILE_NAV_LINKS = [
   { label: 'Verilog', href: '#code' }
 ];
 
-export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen, onClose }) => {
+export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({ profile, onClose }) => {
+  const isOpen = profile !== null;
   const reducedMotion = useReducedMotion();
   const [videoReady, setVideoReady] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -153,7 +165,7 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
     return () => {
       anims.forEach((a) => a.cancel());
     };
-  }, [isOpen, reducedMotion]);
+  }, [isOpen, profile?.usn, reducedMotion]);
 
   const navigateToSection = (href: string) => {
     setMobileMenuOpen(false);
@@ -164,13 +176,13 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
     }, 120);
   };
 
-  if (!isOpen) return null;
+  if (!profile) return null;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Naveena Kanakannanavar Profile"
+      aria-label={`${profile.fullName} Profile`}
       className="fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-black text-white"
       style={{
         fontFamily: "'Anta', 'Inter', system-ui, sans-serif",
@@ -273,7 +285,7 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
             className="font-normal tracking-[0.02em] text-white"
             style={{ fontSize: 'clamp(1.25rem, calc(23.8 * var(--p)), 2.2rem)' }}
           >
-            Naveena
+            {profile.firstName}
           </span>
         </button>
 
@@ -354,9 +366,9 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
         <div ref={avatarRef} className="mb-4 sm:mb-5">
           <div className="relative h-32 w-32 overflow-hidden rounded-full border-[3px] border-[#ffd89b] shadow-[0_0_32px_rgba(255,150,40,0.75),0_0_64px_rgba(220,90,20,0.45)] sm:h-40 sm:w-40">
             <img
-              src={NAVEENA_PHOTO_SRC}
-              alt="Naveena Kanakannanavar"
-              className="h-full w-full scale-[1.28] object-cover object-[45%_42%]"
+              src={profile.photoSrc}
+              alt={profile.fullName}
+              className={`h-full w-full ${profile.photoClassName}`}
             />
           </div>
         </div>
@@ -372,7 +384,7 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
             style={{ fontFamily: "'Cinzel', serif" }}
           >
             <span className="text-silver-glossy text-[11px] font-bold tracking-[0.14em] sm:text-xs">
-              1GA25AI030
+              {profile.usn}
             </span>
           </span>
           <span
@@ -398,7 +410,7 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
               ref={line1Ref}
               className="text-silver-glossy-shimmer block font-bold tracking-[0.04em]"
             >
-              Naveena Kanakannanavar
+              {profile.fullName}
             </span>
           </span>
           <span className="mt-1 block overflow-hidden">
@@ -407,7 +419,7 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
               className="text-silver-glossy block font-semibold tracking-[0.05em]"
               style={{ fontSize: 'clamp(1.02rem, calc(20 * var(--p)), 2rem)' }}
             >
-              Artificial Intelligence and Machine Learning
+              {profile.branch}
             </span>
           </span>
         </h1>
@@ -435,7 +447,7 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
             }}
           >
             <p className="text-black-glossy-sharp font-extrabold tracking-[0.01em]">
-              Project Role: DHT11 Protocol &amp; Testbench Verification.
+              Project Role: {profile.role}.
             </p>
             <p className="text-black-glossy-sharp font-bold tracking-[0.01em]">
               FPGA-Based Weather Condition Detector and Alert System Using Verilog HDL.
@@ -448,10 +460,10 @@ export const NaveenaProfileModal: React.FC<NaveenaProfileModalProps> = ({ isOpen
           <button
             ref={btn1Ref}
             type="button"
-            onClick={() => navigateToSection('#code')}
+            onClick={() => navigateToSection(profile.primaryCtaHref)}
             className="rounded-full bg-white px-6 py-2.5 text-sm font-normal tracking-wide text-[#030103] transition duration-200 hover:scale-[1.03] hover:shadow-[0_0_32px_rgba(255,150,40,0.82)] sm:px-7 sm:py-3"
           >
-            Explore Verilog RTL
+            {profile.primaryCtaLabel}
           </button>
 
           <button

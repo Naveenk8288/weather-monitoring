@@ -2,16 +2,38 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Award, Building2, GraduationCap, MapPin, UserCheck, Users } from 'lucide-react';
 import { SectionWrapper } from './SectionWrapper';
-import { NaveenaProfileModal } from './NaveenaProfileModal';
+import { MemberProfileData, MemberProfileModal } from './NaveenaProfileModal';
 import { PROJECT_META } from '../data/projectData';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
-const NAVEENA_USN = '1GA25AI030';
-const NAVEENA_PHOTO_SRC = `${import.meta.env.BASE_URL}naveena-photo.jpg`;
+const MEMBER_PROFILES: Record<string, MemberProfileData> = {
+  '1GA25AI030': {
+    firstName: 'Naveena',
+    fullName: 'Naveena Kanakannanavar',
+    usn: '1GA25AI030',
+    branch: 'Artificial Intelligence and Machine Learning',
+    role: 'DHT11 Protocol & Testbench Verification',
+    photoSrc: `${import.meta.env.BASE_URL}naveena-photo.jpg`,
+    photoClassName: 'scale-[1.28] object-cover object-[45%_42%]',
+    primaryCtaLabel: 'Explore Verilog RTL',
+    primaryCtaHref: '#code'
+  },
+  '1GA25AI012': {
+    firstName: 'Goutham',
+    fullName: 'Goutham S',
+    usn: '1GA25AI012',
+    branch: 'Artificial Intelligence and Machine Learning',
+    role: 'RTL Architecture & FSM Design',
+    photoSrc: `${import.meta.env.BASE_URL}goutham-photo.jpg`,
+    photoClassName: 'scale-[1.45] object-cover object-[52%_26%]',
+    primaryCtaLabel: 'Explore RTL Architecture',
+    primaryCtaHref: '#architecture'
+  }
+};
 
 export const TeamSection: React.FC = () => {
   const reducedMotion = useReducedMotion();
-  const [naveenaOpen, setNaveenaOpen] = useState(false);
+  const [activeProfile, setActiveProfile] = useState<MemberProfileData | null>(null);
 
   return (
     <SectionWrapper
@@ -23,7 +45,8 @@ export const TeamSection: React.FC = () => {
       {/* 4 Student Team Cards */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {PROJECT_META.team.map((member, idx) => {
-          const isNaveena = member.usn === NAVEENA_USN;
+          const profile = MEMBER_PROFILES[member.usn];
+          const hasProfile = Boolean(profile);
 
           return (
             <motion.div
@@ -32,34 +55,34 @@ export const TeamSection: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.4, delay: idx * 0.08 }}
-              role={isNaveena ? 'button' : undefined}
-              tabIndex={isNaveena ? 0 : undefined}
-              onClick={isNaveena ? () => setNaveenaOpen(true) : undefined}
+              role={hasProfile ? 'button' : undefined}
+              tabIndex={hasProfile ? 0 : undefined}
+              onClick={profile ? () => setActiveProfile(profile) : undefined}
               onKeyDown={
-                isNaveena
+                profile
                   ? (e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setNaveenaOpen(true);
+                        setActiveProfile(profile);
                       }
                     }
                   : undefined
               }
-              aria-label={isNaveena ? 'Open Naveena Kanakannanavar profile card' : undefined}
+              aria-label={profile ? `Open ${profile.fullName} profile card` : undefined}
               className={`glass-card flex flex-col justify-between p-5 transition ${
-                isNaveena
+                hasProfile
                   ? 'group cursor-pointer hover:-translate-y-1 hover:border-[#ff9646]/75 hover:shadow-[0_16px_40px_rgba(255,150,40,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff9646]'
                   : 'hover:border-black/35 dark:hover:border-[#e8cfa0]/45'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between">
-                  {isNaveena ? (
+                  {profile ? (
                     <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-[#ffd89b] shadow-[0_0_16px_rgba(255,150,40,0.65)]">
                       <img
-                        src={NAVEENA_PHOTO_SRC}
-                        alt="Naveena Kanakannanavar"
-                        className="h-full w-full scale-[1.26] object-cover object-[45%_42%] transition duration-300 group-hover:scale-[1.34]"
+                        src={profile.photoSrc}
+                        alt={profile.fullName}
+                        className={`h-full w-full ${profile.photoClassName} transition duration-300 group-hover:scale-[1.38]`}
                       />
                     </div>
                   ) : (
@@ -86,7 +109,7 @@ export const TeamSection: React.FC = () => {
                   <Users className="h-3.5 w-3.5 text-emerald-500" />
                   <span>Dept. of AI &amp; ML</span>
                 </span>
-                {isNaveena && (
+                {hasProfile && (
                   <span className="rounded-full border border-[#ff9646]/50 bg-[#2b1003]/85 px-2.5 py-0.5 font-semibold text-[#ffd39b] transition group-hover:border-[#ffd89b] group-hover:bg-[#ff9646]/30 group-hover:text-white">
                     View Profile
                   </span>
@@ -97,8 +120,8 @@ export const TeamSection: React.FC = () => {
         })}
       </div>
 
-      {/* Naveena Kanakannanavar Profile Modal */}
-      <NaveenaProfileModal isOpen={naveenaOpen} onClose={() => setNaveenaOpen(false)} />
+      {/* Team Member Interactive Molten-Ring Profile Modal */}
+      <MemberProfileModal profile={activeProfile} onClose={() => setActiveProfile(null)} />
 
       {/* Faculty Guide + Institution + NAAC Badge Placeholder */}
       <div className="mt-5 grid gap-5 lg:grid-cols-12">
