@@ -35,8 +35,8 @@ const MEMBER_PROFILES: Record<string, MemberProfileData> = {
     usn: '1GA25AI009',
     branch: 'Artificial Intelligence and Machine Learning',
     role: 'Condition Decoder & Gate-Level Synthesis',
-    photoSrc: `${import.meta.env.BASE_URL}chetan-photo.jpg?v=2`,
-    photoClassName: 'scale-[1.05] object-cover object-[50%_38%]',
+    photoSrc: `${import.meta.env.BASE_URL}chetan-photo.jpg?v=3`,
+    photoClassName: 'scale-[1.06] object-cover object-[50%_38%]',
     primaryCtaLabel: 'Explore Gate-Level Logic',
     primaryCtaHref: '#gates'
   }
