@@ -28,6 +28,17 @@ const MEMBER_PROFILES: Record<string, MemberProfileData> = {
     photoClassName: 'scale-[1.45] object-cover object-[52%_26%]',
     primaryCtaLabel: 'Explore RTL Architecture',
     primaryCtaHref: '#architecture'
+  },
+  '1GA25AI009': {
+    firstName: 'Chetan',
+    fullName: 'Chetan Kumar',
+    usn: '1GA25AI009',
+    branch: 'Artificial Intelligence and Machine Learning',
+    role: 'Condition Decoder & Gate-Level Synthesis',
+    photoSrc: `${import.meta.env.BASE_URL}chetan-photo.jpg`,
+    photoClassName: 'scale-[1.06] object-cover object-[50%_38%]',
+    primaryCtaLabel: 'Explore Gate-Level Logic',
+    primaryCtaHref: '#gates'
   }
 };
 
